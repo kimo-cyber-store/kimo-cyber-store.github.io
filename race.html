@@ -714,13 +714,17 @@ function update(dt){
       c.passed = false;
     }
     const dxCar = Math.abs(c.lane - state.playerX);
-    if (!c.passed && rel < 900 && rel > 0 && dxCar < 0.42){
+    const prevRel = rel + dz;
+    // a hit only counts while the two cars actually overlap: same stretch of road
+    // (roughly the player car's footprint on screen) and side by side within a car width
+    const sameStretch = rel < 1000 && prevRel > 240;
+    if (!c.passed && sameStretch && dxCar < 0.30){
       crash();
       return;
     }
     if (!c.passed && rel < 0 && rel > -400){
       c.passed = true;
-      if (dxCar < 0.85) state.score += 40;
+      if (dxCar < 0.70) state.score += 40;
     }
   }
 }
