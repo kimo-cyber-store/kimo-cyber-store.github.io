@@ -57,7 +57,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 /* ---------------- renderer ---------------- */
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -127,10 +127,10 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 170;
-sun.shadow.camera.left = -42;
-sun.shadow.camera.right = 42;
-sun.shadow.camera.top = 42;
-sun.shadow.camera.bottom = -42;
+sun.shadow.camera.left = -34;
+sun.shadow.camera.right = 34;
+sun.shadow.camera.top = 34;
+sun.shadow.camera.bottom = -34;
 sun.shadow.bias = -0.0012;
 sun.shadow.normalBias = 0.06;
 scene.add(sun);
@@ -687,14 +687,28 @@ function updateCamera(dt) {
 /* ---------------- loop ---------------- */
 let last = performance.now();
 let started = false;
+let frameNo = 0;
+let slowFrames = 0;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 function tick(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
+  if (started) {
+    if (dt > 0.045) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1);
+    if (slowFrames > 90 && renderer.shadowMap.enabled) {
+      renderer.shadowMap.enabled = false;
+      scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+      slowFrames = 0;
+    }
+  }
 
   updatePlayer(dt);
   for (const w of walkers) walkerStep(w, dt);
   updateCamera(dt);
 
+  frameNo++;
+  if (frameNo % 2 === 0) { renderer.shadowMap.needsUpdate = true; }
   sun.position.copy(player.position).add(SUN_OFFSET);
   sun.target.position.copy(player.position);
   sun.target.updateMatrixWorld();
