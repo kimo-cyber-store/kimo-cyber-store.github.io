@@ -27,7 +27,7 @@
   #score .lbl{font-size:9px;letter-spacing:2.5px;color:#7d93a8;font-weight:700}
   #score .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
   #score .b{font-size:11px;color:#8ea3b8;font-variant-numeric:tabular-nums;margin-top:2px}
-  #brand{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 12px);left:0;right:0;text-align:center;
+  #brand{position:absolute;top:calc(env(safe-area-inset-top) + 56px);left:0;right:0;text-align:center;
     font-size:13px;letter-spacing:6px;font-weight:800;color:rgba(255,255,255,.28)}
   .screen{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:18px;text-align:center;padding:28px;
@@ -98,7 +98,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 220));
 const HORIZON = () => H * 0.40;
 
 /* ---------- world constants ---------- */
-const SEG_LEN = 200, RUMBLE = 3, ROAD_W = 2000, DRAW_DIST = 200;
+const SEG_LEN = 200, RUMBLE = 3, ROAD_W = 2000, DRAW_DIST = 150;
 const CAM_H = 1080, FOV = 100, CAM_DEPTH = 1 / Math.tan((FOV / 2) * Math.PI / 180);
 const MAX_SPEED = 12800, ACCEL = 2600, BRAKE = 5200, DECEL = 900;
 const LANES = [-0.62, -0.2, 0.2, 0.62];
@@ -138,6 +138,7 @@ function buildTrack(){
   addRoad(30, 70, 30, -3.6, -10);
   addRoad(20, 50, 20, 0, 12);
   while (segments.length < TOTAL) addRoad(24, 60, 24, rnd(-3.2, 3.2), rnd(-14, 14));
+  segments.forEach(sg => { sg.y *= 0.55; });
   // roadside furniture: guardrail posts + street lamps
   for (let i = 0; i < segments.length; i++){
     if (i % 6 === 0) segments[i].sprites.push({ kind: 'post', side: -1 }, { kind: 'post', side: 1 });
@@ -360,8 +361,8 @@ function buildSky(){
     const col = pass === 0 ? 'rgba(24,36,50,' + alpha + ')' : 'rgba(10,16,24,' + alpha + ')';
     let x = -20;
     while (x < W + 20){
-      const bw = 12 + Math.random() * 46;
-      const bh = (pass === 0 ? 0.10 : 0.16) * skyH * (0.35 + Math.random() * 1.05);
+      const bw = 9 + Math.random() * 30;
+      const bh = (pass === 0 ? 0.11 : 0.17) * skyH * (0.30 + Math.random() * 1.15);
       g.fillStyle = col;
       g.fillRect(x, base - bh, bw, bh);
       if (pass === 1){
@@ -375,7 +376,7 @@ function buildSky(){
           }
         }
       }
-      x += bw + 2 + Math.random() * 10;
+      x += bw + 1 + Math.random() * 6;
     }
   }
   sky = c;
@@ -398,7 +399,7 @@ function project(worldZ, worldY, worldX, camX, camZ){
 const state = {
   pos: 0, speed: 0, playerX: 0, targetX: 0, steerVel: 0,
   running: false, crashed: false, score: 0, best: 0, distance: 0,
-  shake: 0, flash: 0, time: 0, cars: [], nextCar: 0, drift: 0
+  shake: 0, flash: 0, time: 0, cars: [], nextCar: 0, drift: 0, roll: 0
 };
 try { state.best = parseInt(localStorage.getItem('kimo_racer_best') || '0', 10) || 0; } catch (e) { state.best = 0; }
 
@@ -446,8 +447,13 @@ function drawScene(){
   grd.addColorStop(.25, '#121a22');
   grd.addColorStop(1, '#080c11');
   ctx.fillStyle = grd;
-  ctx.fillRect(0, HORIZON() - H * 0.05, W, H - HORIZON() + H * 0.05);
+  ctx.fillRect(-60, HORIZON() - H * 0.05, W + 120, H - HORIZON() + H * 0.05 + 60);
 
+  // camera roll into the curves
+  ctx.save();
+  ctx.translate(W / 2, H * 0.5);
+  ctx.rotate(state.roll);
+  ctx.translate(-W / 2, -H * 0.5);
   ctx.save();
   ctx.translate(shakeX, shakeY);
 
@@ -467,9 +473,9 @@ function drawScene(){
       const alt = Math.floor(s.index / RUMBLE) % 2 === 0;
       const fade = clamp(1 - n / DRAW_DIST, 0, 1);
       // ground
-      band(prev.p, p, -7, 7, alt ? '#0e141a' : '#0b1015');
+      band(prev.p, p, -7, 7, alt ? '#1a232c' : '#161e26');
       // asphalt
-      band(prev.p, p, -1, 1, alt ? '#262a30' : '#22262c');
+      band(prev.p, p, -1, 1, alt ? '#282c33' : '#24282f');
       // rumble strips
       band(prev.p, p, -1.09, -1.01, alt ? '#8e2a2a' : '#c9d3dd');
       band(prev.p, p, 1.01, 1.09, alt ? '#8e2a2a' : '#c9d3dd');
@@ -477,7 +483,7 @@ function drawScene(){
       band(prev.p, p, -0.985, -0.955, 'rgba(232,240,248,.55)');
       band(prev.p, p, 0.955, 0.985, 'rgba(232,240,248,.55)');
       // tyre wear polish on the lanes
-      if (n < DRAW_DIST * 0.8){
+      if (n < 70){
         const wear = 'rgba(0,0,0,.16)';
         band(prev.p, p, -0.72, -0.52, wear);
         band(prev.p, p, -0.30, -0.10, wear);
@@ -485,14 +491,14 @@ function drawScene(){
         band(prev.p, p, 0.52, 0.72, wear);
       }
       // lane dashes
-      if (Math.floor(s.index / 5) % 2 === 0 && n < DRAW_DIST * 0.9){
+      if (Math.floor(s.index / 5) % 2 === 0 && n < DRAW_DIST * 0.92){
         const da = (0.55 * fade + 0.1).toFixed(3);
         band(prev.p, p, -0.422, -0.398, 'rgba(236,243,250,' + da + ')');
         band(prev.p, p, -0.012, 0.012, 'rgba(236,243,250,' + da + ')');
         band(prev.p, p, 0.398, 0.422, 'rgba(236,243,250,' + da + ')');
       }
       // roadside furniture
-      if (n < DRAW_DIST * 0.7){
+      if (n < 62){
         for (let k = 0; k < s.sprites.length; k++){
           drawProp(s.sprites[k], p, fade);
         }
@@ -508,6 +514,7 @@ function drawScene(){
 
   // player car
   drawPlayer();
+  ctx.restore();
 
   // atmosphere
   const fog = ctx.createLinearGradient(0, horizonY - H * 0.16, 0, horizonY + H * 0.14);
@@ -587,7 +594,7 @@ function drawTraffic(base, camOff, camX, shakeX, shakeY){
     const p = project(z + camOff, s.y, ox, camX, camOff);
     const px = p.x + p.w * c.lane;
     const wpx = p.w * (c.w / ROAD_W);
-    const hpx = wpx * 0.95;
+    const hpx = wpx * 0.86;
     if (wpx < 2 || px < -wpx || px > W + wpx) continue;
     const fade = clamp(1 - rel / (DRAW_DIST * SEG_LEN), 0, 1);
     // shadow
@@ -611,12 +618,12 @@ function drawTraffic(base, camOff, camX, shakeX, shakeY){
 
 /* ---------- player ---------- */
 function drawPlayer(){
-  const wpx = Math.min(W * 0.33, H * 0.29);
-  const hpx = wpx * 0.95;
+  const wpx = Math.min(W * 0.355, H * 0.305);
+  const hpx = wpx * 0.86;
   const lean = state.steerVel * W * 0.035;
   const bob = Math.sin(state.time * 26) * (state.running ? 1.4 : 0.4) * (0.4 + state.speed / MAX_SPEED);
   const px = W / 2 + lean;
-  const py = H * 0.995 + bob;
+  const py = H * 0.955 + bob;
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,.65)';
   ctx.beginPath();
@@ -683,6 +690,7 @@ function update(dt){
   state.playerX = clamp(state.playerX, -1.28, 1.28);
   state.steerVel = lerp(state.steerVel, clamp((state.playerX - prevX) / Math.max(dt, 0.001) * 0.09, -1, 1), 0.25);
 
+  state.roll = lerp(state.roll, baseSeg.curve * 0.013 * (state.speed / MAX_SPEED), 0.12);
   const dz = state.speed * dt;
   state.pos += dz;
   state.distance += dz;
@@ -777,7 +785,7 @@ window.addEventListener('keydown', (e) => {
 
 /* ---------- flow ---------- */
 function startGame(){
-  state.pos = 0; state.speed = 0; state.playerX = 0; state.targetX = 0;
+  state.pos = 0; state.speed = MAX_SPEED * 0.34; state.playerX = 0; state.targetX = 0;
   state.steerVel = 0; state.score = 0; state.distance = 0;
   state.crashed = false; state.running = true; state.shake = 0; state.flash = 0;
   state.braking = false; state.time = 0;
